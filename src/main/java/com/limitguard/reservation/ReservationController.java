@@ -40,6 +40,16 @@ class ReservationController {
                 .body(response);
     }
 
+    @PostMapping("/{id}/confirm")
+    Reservation confirm(@PathVariable UUID id, @Valid @RequestBody(required = false) ConfirmRequest request) {
+        return service.confirm(id, request == null ? null : request.amount());
+    }
+
+    @PostMapping("/{id}/release")
+    Reservation release(@PathVariable UUID id) {
+        return service.release(id);
+    }
+
     @GetMapping("/{id}")
     Reservation get(@PathVariable UUID id) {
         return service.get(id);

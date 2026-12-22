@@ -4,6 +4,8 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import com.limitguard.decision.InvalidCreditRequestException;
+import com.limitguard.reservation.ConfirmationExceedsHoldException;
+import com.limitguard.reservation.ReservationConflictException;
 import com.limitguard.reservation.ReservationNotFoundException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -22,6 +24,16 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     ProblemDetail handle(InvalidCreditRequestException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage());
+    }
+
+    @ExceptionHandler
+    ProblemDetail handle(ConfirmationExceedsHoldException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage());
+    }
+
+    @ExceptionHandler
+    ProblemDetail handle(ReservationConflictException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
 
     @ExceptionHandler

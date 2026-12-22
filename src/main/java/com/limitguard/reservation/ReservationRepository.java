@@ -33,6 +33,30 @@ class ReservationRepository {
                 .single();
     }
 
+    boolean confirm(UUID id, long amount) {
+        return jdbc.sql("""
+                        UPDATE reservation
+                        SET status = 'CONFIRMED',
+                            confirmed_amount = :amount,
+                            closed_at = clock_timestamp()
+                        WHERE id = :id AND status = 'HELD' AND expires_at > clock_timestamp()
+                        """)
+                .param("id", id)
+                .param("amount", amount)
+                .update() == 1;
+    }
+
+    boolean release(UUID id) {
+        return jdbc.sql("""
+                        UPDATE reservation
+                        SET status = 'RELEASED',
+                            closed_at = clock_timestamp()
+                        WHERE id = :id AND status = 'HELD'
+                        """)
+                .param("id", id)
+                .update() == 1;
+    }
+
     Optional<Reservation> findById(UUID id) {
         return jdbc.sql("""
                         SELECT r.id, r.decision_id, c.external_ref AS customer_ref, r.amount, r.confirmed_amount,
