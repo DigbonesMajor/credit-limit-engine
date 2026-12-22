@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: limitguard
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/limitguard}
+    username: ${DB_USERNAME:limitguard}
+    password: ${DB_PASSWORD:limitguard}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
