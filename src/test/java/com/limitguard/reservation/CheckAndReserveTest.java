@@ -24,6 +24,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Transactional
 class CheckAndReserveTest {
 
+    private static final String VALID_REQUEST = """
+            {"customerRef": "C-1", "amount": 10, "currency": "EUR"}
+            """;
+
     @Autowired
     private MockMvcTester mvc;
 
@@ -169,6 +173,30 @@ class CheckAndReserveTest {
     @Test
     void refusesUnknownCustomer() {
         assertThat(reserve("C-404", "10", "EUR")).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   "})
+    void refusesBlankClientId(String clientId) {
+        assertThat(mvc.post()
+                        .uri("/v1/reservations")
+                        .header("X-Client-Id", clientId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_REQUEST))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(count("decision")).isZero();
+    }
+
+    @Test
+    void refusesMissingClientId() {
+        assertThat(mvc.post()
+                        .uri("/v1/reservations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_REQUEST))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(count("decision")).isZero();
     }
 
     @Test
