@@ -48,6 +48,44 @@ class ReservationService {
         return new ReservationResult(decisionId, evaluation, Optional.of(get(reservationId)));
     }
 
+    @Transactional
+    Reservation confirm(UUID id, Long requestedAmount) {
+        Reservation reservation = get(id);
+        long amount = requestedAmount == null ? reservation.amount() : requestedAmount;
+        if (reservation.status() == ReservationStatus.CONFIRMED && reservation.confirmedAmount() == amount) {
+            return reservation;
+        }
+        requireHeld(reservation);
+        if (amount > reservation.amount()) {
+            throw new ConfirmationExceedsHoldException(amount, reservation.amount());
+        }
+        if (!reservations.confirm(id, amount)) {
+            throw new ReservationConflictException("Reservation has expired or is already closed");
+        }
+        limits.settle(reservation.decisionId(), reservation.amount(), amount);
+        return get(id);
+    }
+
+    @Transactional
+    Reservation release(UUID id) {
+        Reservation reservation = get(id);
+        if (reservation.status() == ReservationStatus.RELEASED) {
+            return reservation;
+        }
+        requireHeld(reservation);
+        if (!reservations.release(id)) {
+            throw new ReservationConflictException("Reservation is already closed");
+        }
+        limits.settle(reservation.decisionId(), reservation.amount(), 0);
+        return get(id);
+    }
+
+    private static void requireHeld(Reservation reservation) {
+        if (reservation.status() != ReservationStatus.HELD) {
+            throw new ReservationConflictException("Reservation is already " + reservation.status());
+        }
+    }
+
     Reservation get(UUID id) {
         return reservations.findById(id).orElseThrow(() -> new ReservationNotFoundException(id));
     }
