@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import com.limitguard.decision.InvalidCreditRequestException;
+import com.limitguard.limit.LimitNotFoundException;
 import com.limitguard.reservation.ConfirmationExceedsHoldException;
 import com.limitguard.reservation.ReservationConflictException;
 import com.limitguard.reservation.ReservationNotFoundException;
@@ -38,6 +39,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ProblemDetail handle(ReservationNotFoundException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    @ExceptionHandler
+    ProblemDetail handle(LimitNotFoundException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 

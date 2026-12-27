@@ -2,6 +2,7 @@ package com.limitguard.reservation;
 
 import java.util.UUID;
 
+import com.limitguard.CreditApiTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -12,7 +13,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class ConfirmAndReleaseTest extends ReservationApiTest {
+class ConfirmAndReleaseTest extends CreditApiTest {
 
     private UUID reservationId;
 

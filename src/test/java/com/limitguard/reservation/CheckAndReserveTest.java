@@ -1,5 +1,6 @@
 package com.limitguard.reservation;
 
+import com.limitguard.CreditApiTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -9,7 +10,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class CheckAndReserveTest extends ReservationApiTest {
+class CheckAndReserveTest extends CreditApiTest {
 
     private static final String VALID_REQUEST = """
             {"customerRef": "C-1", "amount": 10, "currency": "EUR"}
