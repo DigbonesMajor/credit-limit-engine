@@ -2,6 +2,7 @@ package com.limitguard.limit;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -31,6 +32,34 @@ public class CreditLimitRepository {
                 .param("countryCode", countryCode)
                 .query(CreditLimit.class)
                 .list();
+    }
+
+    Optional<LimitDetails> findDetails(long id) {
+        return jdbc.sql("""
+                        SELECT l.id, l.level, c.external_ref AS customer_ref, g.external_ref AS group_ref,
+                               l.country_code, l.currency, l.limit_amount, l.reserved_amount, l.utilised_amount,
+                               greatest(l.limit_amount - l.reserved_amount - l.utilised_amount, 0) AS available_amount,
+                               l.status
+                        FROM credit_limit l
+                        LEFT JOIN customer c ON c.id = l.customer_id
+                        LEFT JOIN customer_group g ON g.id = l.group_id
+                        WHERE l.id = :id
+                        """)
+                .param("id", id)
+                .query(LimitDetails.class)
+                .optional();
+    }
+
+    void changeAmount(long id, long amount) {
+        jdbc.sql("""
+                        UPDATE credit_limit
+                        SET limit_amount = :amount,
+                            seq = seq + 1
+                        WHERE id = :id AND limit_amount <> :amount
+                        """)
+                .param("id", id)
+                .param("amount", amount)
+                .update();
     }
 
     public void reserve(Collection<Long> limitIds, long amount) {

@@ -1,6 +1,5 @@
-package com.limitguard.reservation;
+package com.limitguard;
 
-import com.limitguard.PostgresTestConfiguration;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 @AutoConfigureMockMvc
 @Import(PostgresTestConfiguration.class)
 @Transactional
-abstract class ReservationApiTest {
+public abstract class CreditApiTest {
 
     @Autowired
     protected MockMvcTester mvc;
