@@ -9,10 +9,15 @@ import com.limitguard.decision.CreditRequest;
 import com.limitguard.decision.DecisionRepository;
 import com.limitguard.decision.Evaluation;
 import com.limitguard.limit.CreditLimitRepository;
-import com.limitguard.persistence.LockingTransaction;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Changes run inside the caller's transaction, which is also the unit that is retried after a lock failure.
+ */
 @Service
+@Transactional(propagation = Propagation.MANDATORY)
 class ReservationService {
 
     private final CreditAssessor assessor;
@@ -34,7 +39,6 @@ class ReservationService {
         this.properties = properties;
     }
 
-    @LockingTransaction
     ReservationResult reserve(String clientId, CreditRequest request) {
         Assessment assessment = assessor.lockAndAssess(request);
         Evaluation evaluation = assessment.evaluation();
@@ -48,7 +52,6 @@ class ReservationService {
         return new ReservationResult(decisionId, evaluation, Optional.of(get(reservationId)));
     }
 
-    @LockingTransaction
     Reservation confirm(UUID id, Long requestedAmount) {
         Reservation reservation = get(id);
         long amount = requestedAmount == null ? reservation.amount() : requestedAmount;
@@ -67,7 +70,6 @@ class ReservationService {
         return get(id);
     }
 
-    @LockingTransaction
     Reservation release(UUID id) {
         Reservation reservation = get(id);
         if (reservation.status() == ReservationStatus.RELEASED) {
@@ -88,6 +90,7 @@ class ReservationService {
         }
     }
 
+    @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
     Reservation get(UUID id) {
         return reservations.findById(id).orElseThrow(() -> new ReservationNotFoundException(id));
     }

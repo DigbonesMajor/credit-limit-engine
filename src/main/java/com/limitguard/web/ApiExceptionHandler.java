@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import com.limitguard.decision.InvalidCreditRequestException;
+import com.limitguard.idempotency.IdempotencyKeyReusedException;
 import com.limitguard.limit.LimitNotFoundException;
 import com.limitguard.reservation.ConfirmationExceedsHoldException;
 import com.limitguard.reservation.ReservationConflictException;
@@ -32,6 +33,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ProblemDetail handle(ConfirmationExceedsHoldException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage());
+    }
+
+    @ExceptionHandler
+    ProblemDetail handle(IdempotencyKeyReusedException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage());
     }
 

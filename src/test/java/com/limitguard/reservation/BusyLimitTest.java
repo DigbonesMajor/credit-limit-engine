@@ -14,6 +14,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,8 +29,7 @@ class BusyLimitTest extends CreditApiTest {
 
     @AfterEach
     void removePortfolio() {
-        jdbc.sql("TRUNCATE country, customer_group, customer, credit_limit, decision, decision_check, reservation")
-                .update();
+        deleteAllRows();
     }
 
     @Test
@@ -73,6 +74,30 @@ class BusyLimitTest extends CreditApiTest {
                 connection.close();
             }
         }
+    }
+
+    @Test
+    void busyAnswerIsNotSavedForTheKey() throws SQLException {
+        try (Connection holder = lockCountryLimit()) {
+            assertThat(reserveWithKey("key-1")).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
+            holder.rollback();
+        }
+        assertThat(count("idempotency_record")).isZero();
+
+        assertThat(reserveWithKey("key-1")).hasStatus(HttpStatus.CREATED);
+        assertThat(count("reservation")).isEqualTo(1);
+    }
+
+    private MvcTestResult reserveWithKey(String key) {
+        return mvc.post()
+                .uri("/v1/reservations")
+                .header("X-Client-Id", "test-client")
+                .header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"customerRef": "C-1", "amount": 10, "currency": "EUR"}
+                        """)
+                .exchange();
     }
 
     private Connection lockCountryLimit() throws SQLException {

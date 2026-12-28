@@ -142,6 +142,7 @@ class CheckAndReserveTest extends CreditApiTest {
         assertThat(mvc.post()
                         .uri("/v1/reservations")
                         .header("X-Client-Id", clientId)
+                        .header("Idempotency-Key", "key-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_REQUEST))
                 .hasStatus(HttpStatus.BAD_REQUEST)
@@ -153,6 +154,7 @@ class CheckAndReserveTest extends CreditApiTest {
     void refusesMissingClientId() {
         assertThat(mvc.post()
                         .uri("/v1/reservations")
+                        .header("Idempotency-Key", "key-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_REQUEST))
                 .hasStatus(HttpStatus.BAD_REQUEST)

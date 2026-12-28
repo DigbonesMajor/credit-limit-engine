@@ -165,24 +165,23 @@ class ConfirmAndReleaseTest extends CreditApiTest {
     @ParameterizedTest
     @ValueSource(strings = {"confirm", "release"})
     void returnsNotFoundForUnknownReservation(String action) {
-        assertThat(mvc.post().uri("/v1/reservations/{id}/{action}", UUID.randomUUID(), action))
+        assertThat(command("/v1/reservations/{id}/{action}", UUID.randomUUID(), action))
                 .hasStatus(HttpStatus.NOT_FOUND);
     }
 
     private MvcTestResult confirm() {
-        return mvc.post().uri("/v1/reservations/{id}/confirm", reservationId).exchange();
+        return command("/v1/reservations/{id}/confirm", reservationId).exchange();
     }
 
     private MvcTestResult confirm(long amount) {
-        return mvc.post()
-                .uri("/v1/reservations/{id}/confirm", reservationId)
+        return command("/v1/reservations/{id}/confirm", reservationId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"amount\": %d}".formatted(amount))
                 .exchange();
     }
 
     private MvcTestResult release() {
-        return mvc.post().uri("/v1/reservations/{id}/release", reservationId).exchange();
+        return command("/v1/reservations/{id}/release", reservationId).exchange();
     }
 
     private void deactivate(String level) {

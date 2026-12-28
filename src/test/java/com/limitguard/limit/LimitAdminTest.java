@@ -100,7 +100,7 @@ class LimitAdminTest extends CreditApiTest {
     }
 
     private MvcTestResult confirm(UUID reservationId) {
-        return mvc.post().uri("/v1/reservations/{id}/confirm", reservationId).exchange();
+        return command("/v1/reservations/{id}/confirm", reservationId).exchange();
     }
 
     private MvcTestResult getLimit(long id) {

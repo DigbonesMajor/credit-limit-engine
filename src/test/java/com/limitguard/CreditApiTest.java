@@ -1,5 +1,7 @@
 package com.limitguard;
 
+import java.util.UUID;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -8,6 +10,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MockMvcTester.MockMvcRequestBuilder;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,14 +52,26 @@ public abstract class CreditApiTest {
     }
 
     protected MvcTestResult post(String uri, String customerRef, String amount, String currency) {
-        return mvc.post()
-                .uri(uri)
-                .header("X-Client-Id", "test-client")
+        return command(uri)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"customerRef": "%s", "amount": %s, "currency": "%s"}
                         """.formatted(customerRef, amount, currency))
                 .exchange();
+    }
+
+    protected MockMvcRequestBuilder command(String uri, Object... uriVariables) {
+        return mvc.post()
+                .uri(uri, uriVariables)
+                .header("X-Client-Id", "test-client")
+                .header("Idempotency-Key", UUID.randomUUID());
+    }
+
+    protected void deleteAllRows() {
+        jdbc.sql("""
+                TRUNCATE country, customer_group, customer, credit_limit, decision, decision_check, reservation,
+                         idempotency_record
+                """).update();
     }
 
     protected long count(String table) {

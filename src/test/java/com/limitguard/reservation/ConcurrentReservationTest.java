@@ -74,7 +74,8 @@ class ConcurrentReservationTest {
 
     @BeforeEach
     void createPortfolio() {
-        jdbc.sql("TRUNCATE country, customer_group, customer, credit_limit, decision, decision_check, reservation")
+        jdbc.sql("TRUNCATE country, customer_group, customer, credit_limit, decision, decision_check, reservation, "
+                        + "idempotency_record")
                 .update();
         jdbc.sql("INSERT INTO country (code, name) VALUES ('DE', 'Germany')").update();
         jdbc.sql("INSERT INTO customer_group (external_ref, name) VALUES ('G-1', 'Group')").update();
@@ -135,6 +136,22 @@ class ConcurrentReservationTest {
         assertBalancesMatchReservations();
     }
 
+    @RepeatedTest(5)
+    void identicalSimultaneousRequestsCreateOneReservation() throws Exception {
+        List<HttpResponse<String>> responses = inParallel(8, i -> post(i % 2, "key-1", "/v1/reservations", """
+                {"customerRef": "C-0", "amount": 10, "currency": "EUR"}
+                """));
+
+        assertThat(responses).extracting(HttpResponse::statusCode).containsOnly(201);
+        assertThat(responses).extracting(HttpResponse::body).containsOnly(responses.getFirst().body());
+        assertThat(responses)
+                .extracting(response -> response.headers().firstValue("Location").orElseThrow())
+                .containsOnly(responses.getFirst().headers().firstValue("Location").orElseThrow());
+        assertThat(jdbc.sql("SELECT count(*) FROM reservation").query(Long.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM decision").query(Long.class).single()).isEqualTo(1);
+        assertBalancesMatchReservations();
+    }
+
     private void setLimit(String level, long amount) {
         jdbc.sql("UPDATE credit_limit SET limit_amount = :amount WHERE level = :level::limit_level")
                 .param("amount", amount)
@@ -153,30 +170,36 @@ class ConcurrentReservationTest {
     }
 
     private int post(int request, String path, String body) throws IOException, InterruptedException {
-        int instancePort = ports.get(request / 4 % ports.size());
-        HttpRequest httpRequest = HttpRequest.newBuilder(URI.create("http://localhost:" + instancePort + path))
+        int instance = request / 4 % ports.size();
+        return post(instance, UUID.randomUUID().toString(), path, body).statusCode();
+    }
+
+    private HttpResponse<String> post(int instance, String key, String path, String body)
+            throws IOException, InterruptedException {
+        HttpRequest httpRequest = HttpRequest.newBuilder(URI.create("http://localhost:" + ports.get(instance) + path))
                 .header("X-Client-Id", "test-client")
+                .header("Idempotency-Key", key)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
-        return http.send(httpRequest, HttpResponse.BodyHandlers.discarding()).statusCode();
+        return http.send(httpRequest, HttpResponse.BodyHandlers.ofString());
     }
 
-    private static List<Integer> inParallel(int count, Request request) throws Exception {
+    private static <T> List<T> inParallel(int count, Request<T> request) throws Exception {
         CountDownLatch start = new CountDownLatch(1);
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            List<Future<Integer>> futures = IntStream.range(0, count)
-                    .mapToObj(i -> executor.submit((Callable<Integer>) () -> {
+            List<Future<T>> futures = IntStream.range(0, count)
+                    .mapToObj(i -> executor.submit((Callable<T>) () -> {
                         start.await();
                         return request.send(i);
                     }))
                     .toList();
             start.countDown();
-            List<Integer> statuses = new ArrayList<>();
-            for (Future<Integer> future : futures) {
-                statuses.add(future.get());
+            List<T> results = new ArrayList<>();
+            for (Future<T> future : futures) {
+                results.add(future.get());
             }
-            return statuses;
+            return results;
         }
     }
 
@@ -200,7 +223,7 @@ class ConcurrentReservationTest {
     }
 
     @FunctionalInterface
-    private interface Request {
-        int send(int index) throws Exception;
+    private interface Request<T> {
+        T send(int index) throws Exception;
     }
 }
