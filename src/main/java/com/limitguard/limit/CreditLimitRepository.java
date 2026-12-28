@@ -11,6 +11,16 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class CreditLimitRepository {
 
+    private static final String FIND_BY_OWNERS = """
+            SELECT id, level, currency, limit_amount, reserved_amount, utilised_amount, seq,
+                   status = 'ACTIVE' AS active
+            FROM credit_limit
+            WHERE customer_id = :customerId
+               OR group_id = :groupId
+               OR country_code = :countryCode
+            ORDER BY level, id
+            """;
+
     private final JdbcClient jdbc;
 
     CreditLimitRepository(JdbcClient jdbc) {
@@ -18,15 +28,15 @@ public class CreditLimitRepository {
     }
 
     public List<CreditLimit> findByOwners(long customerId, Long groupId, String countryCode) {
-        return jdbc.sql("""
-                        SELECT id, level, currency, limit_amount, reserved_amount, utilised_amount, seq,
-                               status = 'ACTIVE' AS active
-                        FROM credit_limit
-                        WHERE customer_id = :customerId
-                           OR group_id = :groupId
-                           OR country_code = :countryCode
-                        ORDER BY level, id
-                        """)
+        return queryByOwners(FIND_BY_OWNERS, customerId, groupId, countryCode);
+    }
+
+    public List<CreditLimit> lockByOwners(long customerId, Long groupId, String countryCode) {
+        return queryByOwners(FIND_BY_OWNERS + " FOR NO KEY UPDATE", customerId, groupId, countryCode);
+    }
+
+    private List<CreditLimit> queryByOwners(String sql, long customerId, Long groupId, String countryCode) {
+        return jdbc.sql(sql)
                 .param("customerId", customerId)
                 .param("groupId", groupId)
                 .param("countryCode", countryCode)
@@ -72,6 +82,19 @@ public class CreditLimitRepository {
                 .param("amount", amount)
                 .param("limitIds", limitIds)
                 .update();
+    }
+
+    public void lockByDecision(UUID decisionId) {
+        jdbc.sql("""
+                        SELECT id
+                        FROM credit_limit
+                        WHERE id IN (SELECT limit_id FROM decision_check WHERE decision_id = :decisionId)
+                        ORDER BY level, id
+                        FOR NO KEY UPDATE
+                        """)
+                .param("decisionId", decisionId)
+                .query(Long.class)
+                .list();
     }
 
     public void settle(UUID decisionId, long heldAmount, long confirmedAmount) {

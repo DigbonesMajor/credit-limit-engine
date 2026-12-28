@@ -9,8 +9,8 @@ import com.limitguard.decision.CreditRequest;
 import com.limitguard.decision.DecisionRepository;
 import com.limitguard.decision.Evaluation;
 import com.limitguard.limit.CreditLimitRepository;
+import com.limitguard.persistence.LockingTransaction;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class ReservationService {
@@ -34,9 +34,9 @@ class ReservationService {
         this.properties = properties;
     }
 
-    @Transactional
+    @LockingTransaction
     ReservationResult reserve(String clientId, CreditRequest request) {
-        Assessment assessment = assessor.assess(request);
+        Assessment assessment = assessor.lockAndAssess(request);
         Evaluation evaluation = assessment.evaluation();
         UUID decisionId = decisions.save(clientId, request, assessment);
         if (!evaluation.approved()) {
@@ -48,7 +48,7 @@ class ReservationService {
         return new ReservationResult(decisionId, evaluation, Optional.of(get(reservationId)));
     }
 
-    @Transactional
+    @LockingTransaction
     Reservation confirm(UUID id, Long requestedAmount) {
         Reservation reservation = get(id);
         long amount = requestedAmount == null ? reservation.amount() : requestedAmount;
@@ -62,11 +62,12 @@ class ReservationService {
         if (!reservations.confirm(id, amount)) {
             throw new ReservationConflictException("Reservation has expired or is already closed");
         }
+        limits.lockByDecision(reservation.decisionId());
         limits.settle(reservation.decisionId(), reservation.amount(), amount);
         return get(id);
     }
 
-    @Transactional
+    @LockingTransaction
     Reservation release(UUID id) {
         Reservation reservation = get(id);
         if (reservation.status() == ReservationStatus.RELEASED) {
@@ -76,6 +77,7 @@ class ReservationService {
         if (!reservations.release(id)) {
             throw new ReservationConflictException("Reservation is already closed");
         }
+        limits.lockByDecision(reservation.decisionId());
         limits.settle(reservation.decisionId(), reservation.amount(), 0);
         return get(id);
     }

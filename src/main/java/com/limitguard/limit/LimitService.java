@@ -1,7 +1,7 @@
 package com.limitguard.limit;
 
+import com.limitguard.persistence.LockingTransaction;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class LimitService {
@@ -16,7 +16,7 @@ class LimitService {
         return limits.findDetails(id).orElseThrow(() -> new LimitNotFoundException(id));
     }
 
-    @Transactional
+    @LockingTransaction
     LimitDetails changeAmount(long id, long amount) {
         limits.changeAmount(id, amount);
         return get(id);
